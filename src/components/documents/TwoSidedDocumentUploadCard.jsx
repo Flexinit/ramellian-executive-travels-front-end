@@ -6,8 +6,10 @@ import Button from '../ui/Button';
 import Spinner from '../ui/Spinner';
 import DocumentFilePreview from './DocumentFilePreview';
 import ShotPicker from './ShotPicker';
-import { DOCUMENT_STATUSES } from '../../lib/constants';
+import LicenceNumberField, { licenceNumberError } from './LicenceNumberField';
+import { DOCUMENT_STATUSES, DOCUMENT_TYPES } from '../../lib/constants';
 import { useUploadDocument } from '../../hooks/useDocuments';
+import { useUpdateProfile } from '../../hooks/useProfile';
 import { composeFrontBack } from '../../lib/composeFrontBack';
 
 const STATUS_META = {
@@ -35,16 +37,22 @@ export default function TwoSidedDocumentUploadCard({ type, title, description, d
   const [composing, setComposing] = useState(false);
   const [composeError, setComposeError] = useState('');
   const [progress, setProgress] = useState(0);
+  const [licenceNumber, setLicenceNumber] = useState('');
   const upload = useUploadDocument();
+  const updateProfile = useUpdateProfile();
+  // A driving licence also asks for its number (optional), saved to the profile with the photos.
+  const asksNumber = type === DOCUMENT_TYPES.DRIVING_LICENSE;
 
   const status = document?.status;
   const meta = status && STATUS_META[status];
   const canUpload = !status || status === DOCUMENT_STATUSES.REJECTED;
-  const busy = composing || upload.isPending;
+  const busy = composing || upload.isPending || updateProfile.isPending;
 
   async function handleSubmit() {
     setComposeError('');
+    if (asksNumber && licenceNumberError(licenceNumber)) return;
     try {
+      if (asksNumber && licenceNumber.trim()) await updateProfile.mutateAsync({ drivingLicenceNumber: licenceNumber.trim() });
       setComposing(true);
       const combined = await composeFrontBack(front, back);
       setComposing(false);
@@ -53,7 +61,8 @@ export default function TwoSidedDocumentUploadCard({ type, title, description, d
       upload.mutate({ type, file, onProgress: setProgress });
     } catch (err) {
       setComposing(false);
-      setComposeError(err?.message || 'Could not combine the two photos. Please try again.');
+      // A refused licence number is already shown by useUpdateProfile's message; only photo trouble is said here.
+      if (!err?.response) setComposeError(err?.message || 'Could not combine the two photos. Please try again.');
     }
   }
 
@@ -80,6 +89,8 @@ export default function TwoSidedDocumentUploadCard({ type, title, description, d
             <ShotPicker label="Back" file={back} onPick={setBack} onClear={() => setBack(null)} disabled={busy} />
           </div>
 
+          {asksNumber && <LicenceNumberField value={licenceNumber} onChange={setLicenceNumber} disabled={busy} />}
+
           {composeError && <p role="alert" className="text-red-600 text-xs">{composeError}</p>}
 
           {busy ? (
@@ -90,7 +101,7 @@ export default function TwoSidedDocumentUploadCard({ type, title, description, d
               </p>
             </div>
           ) : (
-            <Button size="sm" disabled={!front || !back} onClick={handleSubmit} className="self-start">
+            <Button size="sm" disabled={!front || !back || (asksNumber && !!licenceNumberError(licenceNumber))} onClick={handleSubmit} className="self-start">
               Submit both sides
             </Button>
           )}

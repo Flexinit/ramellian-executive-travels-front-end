@@ -16,6 +16,8 @@ import { postPayoutNotice, startPayoutWatch, toneFor } from './usePayoutNotice';
  *  - `POST /admin/disbursements/{id}/sync` — a PROCESSING payout's latest status from the payment provider
  *  - `POST /admin/disbursements/{id}/query-status` — asks Safaricom what happened to it (local spec 2026-11-13)
  *  - `PATCH /admin/disbursements/{id}/status?status=&receipt=` — sets its status by hand (local spec 2026-11-13)
+ *  - `GET /admin/disbursements/b2c-callbacks` — every M-Pesa payout result Safaricom has sent back
+ *    (`B2cCallbackResultResponse[]`, live spec 2026-11-14), the whole list: the page splits it with `usePagination`
  *
  * Results show as a banner that stays until dismissed (`usePayoutNotice`), not a toast that fades — these are money.
  */
@@ -29,6 +31,24 @@ const KEY = ['admin', 'disbursements'];
 export function useDisbursements(status, { enabled = true } = {}) {
   return useQuery({ queryKey: [...KEY, status], queryFn: () => apiGet('/admin/disbursements', { status }), enabled });
 }
+
+/**
+ * Every M-Pesa payout result Safaricom has sent back (`B2cCallbackResultResponse`), newest first. A `resultCode` of 0
+ * means the money reached the owner; anything else is Safaricom's reason it didn't (`resultDesc`).
+ */
+export function useB2cCallbacks({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: [...KEY, 'b2c-callbacks'],
+    queryFn: async () => {
+      const list = await apiGet('/admin/disbursements/b2c-callbacks');
+      return (Array.isArray(list) ? list : []).slice().sort((a, b) => String(b.receivedAt || '').localeCompare(String(a.receivedAt || '')));
+    },
+    enabled,
+  });
+}
+
+/** Whether a payout result says the money went through (Safaricom's `ResultCode` 0). */
+export const b2cSucceeded = (c) => Number(c?.resultCode) === 0;
 
 /**
  * One booking's payout — `null` while there isn't one yet (pickup not recorded). `refetchInterval` re-reads it while

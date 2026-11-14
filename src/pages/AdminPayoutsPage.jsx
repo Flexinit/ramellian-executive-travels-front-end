@@ -18,6 +18,7 @@ import CreatePayoutModal from '../components/admin/CreatePayoutModal';
 import BatchPayoutModal from '../components/admin/BatchPayoutModal';
 import PayoutSendProgress from '../components/admin/PayoutSendProgress';
 import PayoutNotice from '../components/admin/PayoutNotice';
+import B2cCallbackList from '../components/admin/B2cCallbackList';
 import { PAYOUT_LABEL, PAYOUT_VARIANT, useDisbursements } from '../hooks/useDisbursements';
 import { apiErrorMessage } from '../lib/apiError';
 import { formatCurrency, formatDateTime } from '../lib/utils';
@@ -29,11 +30,15 @@ import { formatCurrency, formatDateTime } from '../lib/utils';
  * payout (or why there isn't one). Since 2026-10-26 a payout can also be **PROCESSING** (sent, not yet confirmed by
  * the payment provider), with **Check status** to ask for the latest. **Create payout** (header) makes one by hand for a
  * paid booking that has none, picking the booking here (`CreatePayoutModal`). On **To pay** and **Failed**, payouts can be
- * ticked and sent — or recorded as paid by hand — together (`BatchPayoutModal`, 2026-10-27).
+ * ticked and sent — or recorded as paid by hand — together (`BatchPayoutModal`, 2026-10-27). **Safaricom results**
+ * (2026-11-14) lists Safaricom's answer to every M-Pesa payout, paginated, each with View (`B2cCallbackList`).
  */
 const BATCH_STATUSES = ['PENDING', 'FAILED'];
 
 const STATUSES = ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'];
+// The last tab isn't a payout status: it lists Safaricom's answer to each M-Pesa payout (B2cCallbackList, 2026-11-14).
+const RESULTS = 'RESULTS';
+const TABS = [...STATUSES.map((s) => ({ value: s, label: PAYOUT_LABEL[s] })), { value: RESULTS, label: 'Safaricom results' }];
 
 export default function AdminPayoutsPage() {
   const [status, setStatus] = useState('PENDING');
@@ -42,7 +47,8 @@ export default function AdminPayoutsPage() {
   const [batchKind, setBatchKind] = useState(null);
   // The minute after sending a payout: held here, since the payout leaves this tab's list once it's sent.
   const [showProgress, setShowProgress] = useState(false);
-  const { data, isLoading, isError, error, refetch } = useDisbursements(status);
+  const showingResults = status === RESULTS;
+  const { data, isLoading, isError, error, refetch } = useDisbursements(status, { enabled: !showingResults });
   const list = Array.isArray(data) ? data : [];
   // A page at a time; Select all still means every payout in this status, on every page.
   const pager = usePagination(list, 10, status);
@@ -89,13 +95,15 @@ export default function AdminPayoutsPage() {
 
         <SegmentedControl
           label="Payout status"
-          options={STATUSES.map((s) => ({ value: s, label: PAYOUT_LABEL[s] }))}
+          options={TABS}
           value={status}
           onChange={setStatus}
           className="self-start"
         />
 
-        {isLoading ? (
+        {showingResults ? (
+          <B2cCallbackList />
+        ) : isLoading ? (
           <div className="flex justify-center py-12"><Spinner size="lg" label="Loading payouts" /></div>
         ) : isError ? (
           <ErrorBanner message={apiErrorMessage(error, 'Could not load the payouts.')} onRetry={refetch} />

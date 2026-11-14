@@ -8,6 +8,8 @@ import { DOCUMENT_TYPES, DOCUMENT_STATUSES } from '../../lib/constants';
 import { useAuthStore } from '../../store/authStore';
 import { useUploadDocument } from '../../hooks/useDocuments';
 import { useIdentityCapture } from '../../hooks/useIdentityCapture';
+import { useUpdateProfile } from '../../hooks/useProfile';
+import LicenceNumberField, { licenceNumberError } from './LicenceNumberField';
 import { composeFrontBack } from '../../lib/composeFrontBack';
 import { currentIdentityDocument } from '../../lib/identity';
 import { IdentityKindChooser, IdentityNumberStatus } from './IdentityDocumentCard';
@@ -116,6 +118,8 @@ export default function DocumentGateModal({ isOpen, onClose, missing = [], docum
   const [docs, setDocs] = useState([]); // frozen for the life of this open — see the reset effect below
   const [stepIndex, setStepIndex] = useState(0);
   const [licence, setLicence] = useState({ front: null, back: null });
+  const [licenceNumber, setLicenceNumber] = useState('');
+  const updateProfile = useUpdateProfile();
   const [phase, setPhase] = useState('collect'); // 'collect' | 'uploading' | 'error'
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState('');
@@ -132,6 +136,7 @@ export default function DocumentGateModal({ isOpen, onClose, missing = [], docum
     ]);
     setStepIndex(0);
     setLicence({ front: null, back: null });
+    setLicenceNumber('');
     identity.reset();
     setPhase('collect');
     setError('');
@@ -164,6 +169,8 @@ export default function DocumentGateModal({ isOpen, onClose, missing = [], docum
     setPhase('uploading');
     setError('');
     try {
+      // The optional licence number goes to the profile first (`PATCH /users/me` { drivingLicenceNumber }).
+      if (licenceNumber.trim()) await updateProfile.mutateAsync({ drivingLicenceNumber: licenceNumber.trim() });
       const combined = await composeFrontBack(licence.front, licence.back);
       const file = new File([combined], 'driving_license.jpg', { type: 'image/jpeg' });
       setProgress(0);
@@ -207,6 +214,7 @@ export default function DocumentGateModal({ isOpen, onClose, missing = [], docum
       setFieldError(`Choose a photo of the ${step.side} to continue.`);
       return;
     }
+    if (step.last && licenceNumberError(licenceNumber)) return; // the field shows what's wrong
     setFieldError('');
     if (step.last) submitLicence();
     else setStepIndex((i) => i + 1);
@@ -317,6 +325,7 @@ export default function DocumentGateModal({ isOpen, onClose, missing = [], docum
                         if (fieldError) setFieldError('');
                       }}
                     />
+                    {step.last && <LicenceNumberField value={licenceNumber} onChange={setLicenceNumber} />}
                   </div>
                 )}
                 {fieldError && <p role="alert" className="text-red-600 text-xs">{fieldError}</p>}

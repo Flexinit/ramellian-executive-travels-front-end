@@ -4,24 +4,9 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { googleFontsUrl } from './src/theme/fonts.js';
 import seo from './vite-plugins/seo.js';
+import { devBackend } from './vite-plugins/devBackend.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-/**
- * `npm run dev` forwards API and media requests to the backend (`DEV_API_PROXY_TARGET` in `.env`), so the browser
- * only ever talks to the dev server and the backend's CORS rules never come into play. The `Origin` header is
- * dropped on the way: the backend refuses any request carrying an origin it doesn't list. Production does the same
- * in the host Nginx (deploy/nginx/ramellian-locations.conf).
- */
-function devApiProxy(target) {
-  if (!target) return undefined;
-  const route = {
-    target,
-    changeOrigin: true,
-    configure: (proxy) => proxy.on('proxyReq', (proxyReq) => proxyReq.removeHeader('origin')),
-  };
-  return { '/api': route, '/uploads': route };
-}
 
 /** Puts the Google Fonts link for src/theme/fonts.js into index.html, where `<!-- app-fonts -->` stands. */
 function appFonts() {
@@ -35,16 +20,19 @@ function appFonts() {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  // `npm run dev` forwards API, media and Swagger requests to whichever backend in DEV_API_PROXY_TARGET (a
+  // comma-separated list, in order of preference) is answering, switching by itself (vite-plugins/devBackend.js).
+  const backend = devBackend(env.DEV_API_PROXY_TARGET);
   return {
     // seo(): per-page HTML, sitemap.xml, robots.txt, llms.txt after each build (vite-plugins/seo.js).
-    plugins: [react(), appFonts(), seo({ apiBase: env.SEO_API_URL || env.VITE_API_BASE_URL })],
+    plugins: [react(), appFonts(), backend.plugin, seo({ apiBase: env.SEO_API_URL || env.VITE_API_BASE_URL })],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
       },
     },
     server: {
-      proxy: devApiProxy(env.DEV_API_PROXY_TARGET),
+      proxy: backend.proxy,
     },
     test: {
       globals: true,
@@ -68,7 +56,7 @@ export default defineConfig(({ mode }) => {
           '**/index.js',
         ],
       },
-      include: ['src/**/*.test.{js,jsx}'],
+      include: ['src/**/*.test.{js,jsx}', 'vite-plugins/**/*.test.js'],
       exclude: ['node_modules/**', 'dist/**'],
       testTimeout: 15000,
     },

@@ -214,7 +214,9 @@ it, one step at a time:
    as one image.
    A **Proof of Address** is optional for everyone. A **Driving Licence** is only
    asked of accounts that rent cars (car renters), since it's for self-drive
-   bookings — an owner-only account never sees it. A Business can optionally add
+   bookings — an owner-only account never sees it. Beside its front and back photos you can type the
+   **Licence number (optional)**, as printed on the licence, up to 100 characters. It's saved to your profile when
+   the photos go up, here and in the document step at checkout. A Business can optionally add
    its **Business Registration Certificate** and **Tax Certificate** if it has them
    (sole traders and other unregistered businesses can skip both). Only images and
    PDFs are accepted. The step clears once the identity document is in (it can
@@ -707,13 +709,17 @@ profile, so the checklist stays accurate even if a vehicle doesn't show in the l
 - **Add Another Vehicle** — list more vehicles any time. A new vehicle is sent for approval; renters see it once an
   administrator approves it.
 - **Fleet Bookings** (`/owner/bookings`) — view and manage bookings for your
-  vehicles, assign a chauffeur for chauffeured trips, and — expanding a row — see the same read-only
+  vehicles and — expanding a row — see the same read-only
   **Vehicle Handover** record the renter's side shows once they've recorded a pickup and/or return (odometer,
   fuel, condition, any damage, and their signature); recording one yourself isn't offered here — the backend
   only accepts handover details from the renter, since they're the one physically there with the vehicle
   (see renter step 10). Status is the same quick-tab strip as My Bookings; below it, filter further by
   **When** (All time / Upcoming / Ongoing / Past), trip type, mode, a pickup-date range, and a vehicle name
   search — any combination at once.
+  **Chauffeur:** for now Ramellian assigns the chauffeur for a chauffeured booking; the booking shows the chauffeur's
+  email once one is assigned. Administrators get an **Assign** column (and **Assign Chauffeur** on the booking's page)
+  to pick the chauffeur from the accounts holding a **CHAUFFEUR** role. If none has it yet, the window says how to
+  create that role in **Roles & Permissions** and give it in **Users**.
 - **Reports** (`/owner/reports`) — booking and revenue reporting for your own fleet, as two tabs: **Revenue**
   (your payout, totals by outcome, and a **Bookings by day/week/month** chart — one color per outcome, with a
   **Table view** toggle, same as the admin report) and **Bookings** (the itemized list, with a **Receipt**
@@ -972,6 +978,10 @@ your permissions" above): an item is only shown if your account holds the permis
   the top of Owner Payouts and choose the booking (only paid bookings without a payout are listed). The amount fills in
   with the owner's share of that booking and can't be changed. A booking's own page (All Bookings) has the same
   **Create payout** in its **Owner payout** section.
+  - **Safaricom results** (the last tab) lists Safaricom's answer to every M-Pesa payout, newest first, 10 a page
+    (change it with **Per page**). Each shows who was paid, **Paid** or **Failed**, Safaricom's message, the amount and
+    the M-Pesa receipt. **View** opens the full result: result code, transaction and conversation IDs, and the M-Pesa
+    account balances at that moment.
 - **Payment Transactions** (`/admin/payment-transactions`) — every M-Pesa and Pesapal transaction, newest first:
   payments from renters (shown with **+**) and payouts to owners (**−**), with who, the amount and the status, a page at
   a time. Tabs pick the kind: **All**, **M-Pesa payments**, **M-Pesa split payments**, **M-Pesa payouts**, **Pesapal

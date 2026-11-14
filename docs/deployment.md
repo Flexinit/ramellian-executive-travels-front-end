@@ -47,10 +47,12 @@ Browser ──▶ Host Nginx on the VPS (site installed by Jenkins from deploy/n
 - Nginx drops the browser's `Origin` header on the way. The backend's CORS settings refuse every browser origin
   (`403 Invalid CORS request`), so without this the browser could not log in. Because the requests are same-site,
   dropping it is safe, and there's also no "mixed content" problem (an https page calling an http API).
-- Local development calls the office backend directly: `VITE_API_BASE_URL=http://192.168.8.9:8090` in
-  `.env.development`, which accepts calls from `http://localhost:5173`. Leave it empty there to go through
-  `npm run dev`'s proxy instead (`DEV_API_PROXY_TARGET`, `vite.config.js`), which also drops `Origin` and works on
-  any port.
+- Local development goes through `npm run dev`'s proxy (`VITE_API_BASE_URL` empty in `.env.development`). The
+  office backend moves between addresses, so `DEV_API_PROXY_TARGET` lists them in order of preference
+  (`http://10.221.82.246:8090,http://192.168.8.9:8090`). The dev server forwards `/api`, `/uploads` and Swagger to the
+  first one that answers, checks again every 15 seconds and whenever a request fails, and switches by itself, printing
+  each switch in the terminal (`vite-plugins/devBackend.js`). It also drops `Origin`, and works on any port. Restart
+  `npm run dev` after changing the list.
 - `VITE_*` values are baked into the files when the site is **built** (in the GitHub Actions workflow). Changing one
   means pushing a new commit.
 

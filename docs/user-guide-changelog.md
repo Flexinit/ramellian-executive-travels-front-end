@@ -3,6 +3,23 @@
 Tracks changes to [user-guide.md](./user-guide.md). One entry per update, newest
 first.
 
+## 2026-11-14 (Driving licence number)
+
+- **Added:** an optional **Licence number** field beside the driving licence photos, on the Documents page and in
+  the document step at checkout. It's saved to the profile when the photos are uploaded.
+
+## 2026-11-14 (Assigning a chauffeur: administrators pick an account)
+
+- **Changed:** assigning a chauffeur now means choosing an account that holds a **CHAUFFEUR** role, rather than
+  typing a name (the backend now needs the chauffeur's account). For now only administrators can do it. Owners see
+  "Ramellian assigns the chauffeur for this booking" and the chauffeur's email once one is assigned.
+
+## 2026-11-14 (Owner payouts: Safaricom results tab)
+
+- **Added:** a **Safaricom results** tab on **Owner Payouts** listing Safaricom's answer to every M-Pesa payout
+  (Paid or Failed, the message, amount and receipt), newest first, a page at a time with **Per page**. **View** opens
+  the full result.
+
 ## 2026-11-14 (Owner payouts: results stay on screen; countdown in a banner)
 
 - **Changed:** payout results (sent, paid, failed, recorded by hand, created, edited, what Safaricom said) now show in a

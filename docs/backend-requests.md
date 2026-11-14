@@ -1801,3 +1801,20 @@ Production doesn't have them yet, so on production these buttons will fail (404)
 - **`trigger` on a FAILED payout** (**Try again**): does it check with Safaricom first, so a payout that really
   arrived isn't sent twice?
 
+
+## 71. Owners can't pick a chauffeur — `PUT /bookings/{id}/chauffeur` now takes an account id — 2026-11-14
+
+**Why.** The live spec (2026-11-14) changed `ChauffeurAssignmentRequest` from a typed name to a required
+`chauffeurId` (uuid), and `BookingResponse` returns `chauffeurEmail`. The only way to find an account's id is
+`GET /users/admin`, which needs `USER_MANAGE`, so an owner can't choose a chauffeur for their own booking.
+
+**Ask.**
+- A list of chauffeurs an owner may assign (e.g. `GET /chauffeurs` → `{ id, name, email }[]`, or `GET /users/chauffeurs`),
+  readable by car owners; and
+- confirm which accounts the backend treats as chauffeurs. The portal assumes a role named `CHAUFFEUR` (or containing
+  `DRIVER`). Does the backend reject a `chauffeurId` without that role?
+- `BookingResponse` could carry `chauffeurId` and `chauffeurName` alongside `chauffeurEmail`, so the booking can show a
+  name and preselect the current chauffeur reliably.
+
+**Meanwhile.** Only administrators (`USER_MANAGE`) see **Assign Chauffeur**. They pick from accounts holding a chauffeur
+role (`ChauffeurAssignModal`). Owners see "Ramellian assigns the chauffeur for this booking" instead.

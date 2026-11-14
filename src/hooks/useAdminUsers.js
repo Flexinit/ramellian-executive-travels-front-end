@@ -14,8 +14,9 @@ import { apiErrorMessage } from './useProfile';
 
 const KEY = ['admin', 'users'];
 
-export function useAdminUsers() {
-  return useQuery({ queryKey: KEY, queryFn: () => apiGet('/users/admin') });
+/** Every account. `enabled: false` holds the request (e.g. until a window that needs the list opens). */
+export function useAdminUsers({ enabled = true } = {}) {
+  return useQuery({ queryKey: KEY, queryFn: () => apiGet('/users/admin'), enabled });
 }
 
 export function useAdminUser(id) {

@@ -7,7 +7,7 @@ import BookingStatusBadge from '../components/booking/BookingStatusBadge';
 import Button from '../components/ui/Button';
 import Spinner from '../components/ui/Spinner';
 import ErrorBanner from '../components/ui/ErrorBanner';
-import ChauffeurAssignModal from '../components/booking/ChauffeurAssignModal';
+import ChauffeurAssignModal, { useCanAssignChauffeur } from '../components/booking/ChauffeurAssignModal';
 import BookingStatusControl from '../components/booking/BookingStatusControl';
 import ConfirmPaymentForm from '../components/booking/ConfirmPaymentForm';
 import HandoverHistory from '../components/booking/HandoverHistory';
@@ -31,6 +31,7 @@ export default function OwnerBookingDetailPage() {
   const { data: booking, isLoading, isError, error, refetch } = useBooking(bookingId);
   const { data: vehicle } = useVehicle(booking?.vehicleId);
   const [assigning, setAssigning] = useState(false);
+  const canAssignChauffeur = useCanAssignChauffeur();
   const [changingVehicle, setChangingVehicle] = useState(false);
   // Shared by the owner (Fleet Bookings) and the Admin Panel (All Bookings): an administrator may switch to any car.
   const vehicleScope = useLocation().pathname.startsWith('/admin') ? 'admin' : 'owner';
@@ -94,17 +95,22 @@ export default function OwnerBookingDetailPage() {
             <DetailRow label="Pickup Location" hidden={!booking.pickupLocation}>{booking.pickupLocation}</DetailRow>
             <DetailRow label="Drop-off Location" hidden={!booking.dropoffLocation}>{booking.dropoffLocation}</DetailRow>
             <DetailRow label="Renter Notes">{stripPhoneNumbers(booking.renterNotes).text || '—'}</DetailRow>
-            <DetailRow label="Chauffeur">{booking.chauffeurName || 'Not assigned'}</DetailRow>
+            <DetailRow label="Chauffeur">{booking.chauffeurEmail || 'Not assigned'}</DetailRow>
             <DetailRow label="Total" divider valueClassName="font-semibold">{formatCurrency(total)}</DetailRow>
           </DetailList>
         </Card>
 
-        {booking.bookingMode === 'CHAUFFEURED' && (
-          <Button className="self-start" onClick={() => setAssigning(true)}>
-            <UserCog2 size={15} aria-hidden="true" />
-            {booking.chauffeurName ? 'Reassign Chauffeur' : 'Assign Chauffeur'}
-          </Button>
-        )}
+        {booking.bookingMode === 'CHAUFFEURED' &&
+          (canAssignChauffeur ? (
+            <Button className="self-start" onClick={() => setAssigning(true)}>
+              <UserCog2 size={15} aria-hidden="true" />
+              {booking.chauffeurEmail ? 'Reassign Chauffeur' : 'Assign Chauffeur'}
+            </Button>
+          ) : (
+            !booking.chauffeurEmail && (
+              <p className="text-sm text-muted">Ramellian assigns the chauffeur for this booking. Choosing one yourself isn't available yet.</p>
+            )
+          ))}
 
         <BookingStatusControl booking={booking} />
         <ConfirmPaymentForm booking={booking} />
@@ -143,12 +149,14 @@ export default function OwnerBookingDetailPage() {
         )}
       </div>
 
-      <ChauffeurAssignModal
-        isOpen={assigning}
-        onClose={() => setAssigning(false)}
-        bookingId={booking.id}
-        currentChauffeur={booking.chauffeurName}
-      />
+      {canAssignChauffeur && (
+        <ChauffeurAssignModal
+          isOpen={assigning}
+          onClose={() => setAssigning(false)}
+          bookingId={booking.id}
+          currentChauffeurEmail={booking.chauffeurEmail}
+        />
+      )}
     </PageWrapper>
   );
 }

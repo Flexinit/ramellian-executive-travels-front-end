@@ -91,14 +91,17 @@ export function useAllBookings({ status } = {}) {
   return { ...query, report: query.data, data: status ? all.filter((b) => b.status === status) : all };
 }
 
-/** Assigns a chauffeur to a booking; refreshes the owner bookings list on success. */
+/**
+ * Assigns a chauffeur to a booking — `PUT /bookings/{id}/chauffeur` `{ chauffeurId }` (the chauffeur's account id;
+ * live spec 2026-11-14, which replaced a typed name). Refreshes the bookings lists on success.
+ */
 export function useAssignChauffeur() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ bookingId, chauffeurName }) => apiPut(`/bookings/${bookingId}/chauffeur`, { chauffeurName }),
+    mutationFn: ({ bookingId, chauffeurId }) => apiPut(`/bookings/${bookingId}/chauffeur`, { chauffeurId }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['bookings', 'owner'] });
+      queryClient.invalidateQueries({ queryKey: ['bookings'] });
       toast.success('Chauffeur assigned.');
     },
     onError: (error) => {

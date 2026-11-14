@@ -366,4 +366,35 @@ describe('AdminPayoutsPage', () => {
     expect(await screen.findByRole('button', { name: /send payout now/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /ask safaricom|set status/i })).not.toBeInTheDocument();
   });
+
+  it('lists Safaricom payout results newest first, paginated, each opening with View', async () => {
+    const user = userEvent.setup();
+    const results = Array.from({ length: 12 }, (_, i) => ({
+      id: `c${i}`,
+      disbursementId: 'd1',
+      resultCode: i === 11 ? 2001 : 0,
+      resultDesc: i === 11 ? 'The initiator information is invalid.' : 'The service request is processed successfully.',
+      transactionAmount: 9000,
+      transactionReceipt: `RCPT${i}`,
+      receiverPartyPublicName: `2547000000${String(i).padStart(2, '0')} - Owner ${i}`,
+      receivedAt: `2026-11-${String(i + 1).padStart(2, '0')}T09:00:00Z`,
+    }));
+    server.use(
+      http.get(`${BASE}/admin/disbursements`, () => HttpResponse.json([])),
+      http.get(`${BASE}/admin/disbursements/b2c-callbacks`, () => HttpResponse.json(results))
+    );
+    renderUi();
+
+    await user.click(await screen.findByRole('radio', { name: 'Safaricom results' }));
+    // Newest (the failed one, received 12 Nov) first; 10 a page, so the oldest two are on page 2.
+    expect(await screen.findByText(/Owner 11/)).toBeInTheDocument();
+    expect(screen.getByText('The initiator information is invalid.')).toBeInTheDocument();
+    expect(screen.queryByText(/Owner 0$/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /view/i })).toHaveLength(10);
+
+    await user.click(screen.getAllByRole('button', { name: /view/i })[0]);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('RCPT11')).toBeInTheDocument();
+    expect(within(dialog).getByText('2001')).toBeInTheDocument();
+  });
 });

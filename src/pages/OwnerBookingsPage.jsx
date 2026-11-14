@@ -4,7 +4,7 @@ import PageTitle from '../components/layout/PageTitle';
 import BookingTable from '../components/booking/BookingTable';
 import BookingFilters from '../components/booking/BookingFilters';
 import BookingStatusTabs from '../components/booking/BookingStatusTabs';
-import ChauffeurAssignModal from '../components/booking/ChauffeurAssignModal';
+import ChauffeurAssignModal, { useCanAssignChauffeur } from '../components/booking/ChauffeurAssignModal';
 import { useOwnerBookings } from '../hooks/useBookings';
 import { useBookingFilters } from '../hooks/useBookingFilters';
 import { bookingMatchesFilters, countBookingsByStatus } from '../lib/bookingFilters';
@@ -15,6 +15,8 @@ export default function OwnerBookingsPage() {
   const filtered = bookings?.filter((b) => bookingMatchesFilters(b, filters));
   const counts = countBookingsByStatus(bookings, filters);
   const [assigning, setAssigning] = useState(null);
+  // Only administrators can pick a chauffeur for now (see ChauffeurAssignModal); for everyone else the column is hidden.
+  const canAssign = useCanAssignChauffeur();
 
   return (
     <PageWrapper>
@@ -28,18 +30,20 @@ export default function OwnerBookingsPage() {
           isLoading={isLoading}
           basePath="/owner/bookings"
           actionLabel="Assign"
-          onAction={(booking) => setAssigning(booking)}
+          onAction={canAssign ? (booking) => setAssigning(booking) : undefined}
           resetKey={resetKey}
           showReceipt
         />
       </div>
 
-      <ChauffeurAssignModal
-        isOpen={!!assigning}
-        onClose={() => setAssigning(null)}
-        bookingId={assigning?.id}
-        currentChauffeur={assigning?.chauffeurName}
-      />
+      {canAssign && (
+        <ChauffeurAssignModal
+          isOpen={!!assigning}
+          onClose={() => setAssigning(null)}
+          bookingId={assigning?.id}
+          currentChauffeurEmail={assigning?.chauffeurEmail}
+        />
+      )}
     </PageWrapper>
   );
 }
