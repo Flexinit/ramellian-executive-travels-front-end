@@ -3,6 +3,15 @@
 Tracks changes to [user-guide.md](./user-guide.md). One entry per update, newest
 first.
 
+## 2026-11-14 (Please log in again: email can be typed; box no longer comes back)
+
+- **Fixed:** the email on **Please log in again** could not be typed, so it was stuck empty when the portal didn't
+  have it. It's now filled in when known and always editable.
+- **Fixed:** after logging in on that box, it could open again straight away. Requests sent just before you logged
+  in, still carrying the old session, were taken as the new session ending.
+- **Fixed:** with the portal open in more than one tab, a tab could be asked to log in again when another tab had
+  just renewed the session. Tabs now share each renewal.
+
 ## 2026-11-14 (Driving licence number)
 
 - **Added:** an optional **Licence number** field beside the driving licence photos, on the Documents page and in

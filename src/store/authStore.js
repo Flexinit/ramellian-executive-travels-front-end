@@ -16,7 +16,8 @@ function userFromToken(token) {
   return claims
     ? {
         id: claims.userId,
-        email: claims.email,
+        // Spring tokens often carry the email as the subject instead of an `email` claim.
+        email: claims.email || (typeof claims.sub === 'string' && claims.sub.includes('@') ? claims.sub : undefined),
         roles: normalizeRoles(claims.roles),
         // `SUPER_ADMIN` becomes ADMIN in `roles`; this keeps the difference for the few things only a super admin
         // may do (making quotations).
@@ -232,8 +233,17 @@ export function refreshSession() {
       .then(({ data }) => {
         // Signed out meanwhile: don't sign them back in.
         if (useAuthStore.getState().refreshToken !== refreshToken) return null;
-        useAuthStore.getState().setToken(data.accessToken, data.refreshToken || refreshToken);
+        const next = data.refreshToken || refreshToken;
+        useAuthStore.getState().setToken(data.accessToken, next);
+        shareRotation(refreshToken, data.accessToken, next);
         return data.accessToken;
+      })
+      .catch(async (error) => {
+        // Refresh tokens are single-use (checked live 2026-11-14: renewing returns a new one and the old one is then
+        // refused with 401). Another tab of the portal holding the same session may have just renewed it — that tab's
+        // new pair arrives on the channel below. Wait briefly for it before calling the session over.
+        if (error?.response && (await rotatedElsewhere(refreshToken))) return useAuthStore.getState().token;
+        throw error;
       })
       .finally(() => {
         refreshing = null;
@@ -241,6 +251,64 @@ export function refreshSession() {
   }
   return refreshing;
 }
+
+// ─── Tabs share renewals ──────────────────────────────────────────────────────
+// Every open tab of the portal renews its own token on a timer, and with Remember me (or a duplicated tab) several
+// tabs hold the same single-use refresh token. Without sharing, whichever renewed second was refused and asked to
+// "Please log in again" — even right after logging in. So a renewal is announced to the other tabs, and a tab still
+// holding the refresh token that was just used takes the new pair instead of trying it.
+
+const ROTATION_WAIT_MS = 2000;
+let channel = null;
+try {
+  channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('ramellian-auth') : null;
+} catch {
+  channel = null;
+}
+
+function shareRotation(from, token, refresh) {
+  try {
+    channel?.postMessage({ type: 'rotated', from, token, refresh });
+  } catch {
+    // another tab will simply renew for itself
+  }
+}
+
+if (channel) {
+  channel.onmessage = (event) => {
+    const msg = event?.data;
+    if (msg?.type !== 'rotated' || !msg.token) return;
+    // Only the same session (it held the refresh token that was used) — never another person's tab.
+    if (useAuthStore.getState().refreshToken === msg.from) useAuthStore.getState().setToken(msg.token, msg.refresh);
+  };
+}
+
+/** Resolves true if, within a moment, another tab hands over a new pair for the refresh token `used`. */
+function rotatedElsewhere(used, waitMs = ROTATION_WAIT_MS) {
+  return new Promise((resolve) => {
+    const changed = () => {
+      const now = useAuthStore.getState().refreshToken;
+      return !!now && now !== used;
+    };
+    if (changed()) {
+      resolve(true);
+      return;
+    }
+    const stop = useAuthStore.subscribe(() => {
+      if (!changed()) return;
+      clearTimeout(timer);
+      stop();
+      resolve(true);
+    });
+    const timer = setTimeout(() => {
+      stop();
+      resolve(false);
+    }, waitMs);
+  });
+}
+
+/** For tests: the message another tab would send after renewing. */
+export const _rotationMessage = (from, token, refresh) => channel?.onmessage?.({ data: { type: 'rotated', from, token, refresh } });
 
 _setRefresher(refreshSession);
 

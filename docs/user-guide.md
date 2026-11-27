@@ -169,7 +169,9 @@ before it would run out. **If you leave it idle for 30 minutes** (no clicks, typ
 countdown end, signs you out and takes you to the log-in page. **Log Out** also ends the session on the server.
 
 **If your session ends anyway** (for example the server no longer accepts it), a **Please log in again** box opens over the page you're on.
-Log in with your password or Google and you carry on exactly where you were; nothing you were doing is lost. **Sign out
+Your email is filled in when the portal still knows it, and you can always type or change it. Log in with your email
+and password, or Google, and you carry on exactly where you were; nothing you were doing is lost, and the box doesn't
+come back once you're in. **Sign out
 instead** leaves. **A page your account can't use** says **This page isn't available to your account** and isn't
 offered in your menu; you stay signed in.
 

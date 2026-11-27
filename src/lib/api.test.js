@@ -76,6 +76,33 @@ describe('api — response interceptor', () => {
     window.removeEventListener('auth:expired', handler);
   });
 
+  it('a refusal for a token replaced meanwhile (logged in again) is resent with the new token — not reported as expired', async () => {
+    let token = 'old-token';
+    _setTokenGetter(() => token);
+    const seen = [];
+    server.use(
+      http.get(`${BASE}/users/me`, ({ request }) => {
+        const auth = request.headers.get('Authorization');
+        seen.push(auth);
+        if (auth === 'Bearer old-token') {
+          token = 'new-token'; // the person logs in again while this request is out
+          return HttpResponse.json({ message: 'Token has expired' }, { status: 401 });
+        }
+        return HttpResponse.json({ id: 'u1' });
+      })
+    );
+    const handler = vi.fn();
+    window.addEventListener('auth:expired', handler);
+
+    const data = await apiGet('/users/me');
+
+    expect(data).toEqual({ id: 'u1' });
+    expect(seen).toEqual(['Bearer old-token', 'Bearer new-token']);
+    expect(handler).not.toHaveBeenCalled();
+    window.removeEventListener('auth:expired', handler);
+    _setTokenGetter(null);
+  });
+
   it('rejects the promise on error responses', async () => {
     server.use(
       http.get(`${BASE}/error`, () =>

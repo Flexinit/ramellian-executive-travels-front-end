@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { LogIn } from 'lucide-react';
@@ -22,12 +22,20 @@ import { isGoogleSignInEnabled } from '../../lib/features';
  */
 export default function ReauthModal() {
   const expired = useAuthStore((s) => s.sessionExpired);
-  const email = useAuthStore((s) => s.user?.email || '');
+  const knownEmail = useAuthStore((s) => s.user?.email || '');
   const clearAuth = useAuthStore((s) => s.clearAuth);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  // Pre-filled with the account's email when the app still knows it, but always editable: the stored user can be
+  // missing its email (then a read-only box would be empty and the person couldn't log in at all).
+  const [email, setEmail] = useState(knownEmail);
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
+  const [emailError, setEmailError] = useState(null);
+
+  useEffect(() => {
+    if (expired && knownEmail) setEmail((current) => current || knownEmail);
+  }, [expired, knownEmail]);
 
   const afterLogin = { onSuccess: () => { setPassword(''); queryClient.invalidateQueries(); } };
   const login = useLogin({ stayOnPage: true });
@@ -35,13 +43,17 @@ export default function ReauthModal() {
 
   function submit(e) {
     e.preventDefault();
+    const trimmed = email.trim();
+    const badEmail = !trimmed ? 'Enter your email.' : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed) ? 'Enter a valid email address.' : null;
+    setEmailError(badEmail);
     if (!password) {
       setError('Enter your password.');
       return;
     }
+    if (badEmail) return;
     setError(null);
     login.mutate(
-      { email, password },
+      { email: trimmed, password },
       {
         ...afterLogin,
         onError: (err) => {
@@ -64,10 +76,23 @@ export default function ReauthModal() {
         <p className="text-sm text-muted">
           Your session has ended. Log in again to carry on — you&apos;ll stay on this page and nothing you were doing is lost.
         </p>
-        <Input label="Email" type="email" value={email} readOnly autoComplete="username" />
+        <Input
+          label="Email"
+          type="email"
+          name="email"
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setEmailError(null);
+          }}
+          error={emailError}
+          autoComplete="username"
+          autoFocus={!knownEmail}
+        />
         <Input
           label="Password"
           type="password"
+          name="password"
           autoComplete="current-password"
           value={password}
           onChange={(e) => {
@@ -75,7 +100,7 @@ export default function ReauthModal() {
             setError(null);
           }}
           error={error}
-          autoFocus
+          autoFocus={!!knownEmail}
         />
         <Button type="submit" loading={login.isPending}>
           {!login.isPending && <LogIn size={16} aria-hidden="true" />} Log in

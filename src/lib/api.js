@@ -48,6 +48,9 @@ api.interceptors.request.use(
     if (token && !isSignInPath(config.url)) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    // Which token this request went out with, so a refusal that comes back after the person has logged in again
+    // (a new token) isn't taken as the new session ending — see the response interceptor.
+    config._sentToken = token || null;
     return config;
   },
   (error) => Promise.reject(error)
@@ -67,6 +70,16 @@ api.interceptors.response.use(
     // refused (some backends answer 403 rather than 401 for a missing/expired/invalid token). Elsewhere in
     // the app a 403 is left alone, since it may just mean "wrong role for this action", not "signed out".
     const isSessionCheck = (config?.url ?? '').includes('/users/me') && (config?.method ?? 'get').toLowerCase() === 'get';
+    const refused = status === 401 || (status === 403 && isSessionCheck);
+    const current = () => (_getToken ? _getToken() : null);
+    // The token changed while this was out (the person logged in again on "Please log in again", or it was renewed):
+    // the refusal was for the old token, so it says nothing about the session now. Send it again with the new token,
+    // once, instead of reporting the session as ended — which reopened "Please log in again" straight after logging in.
+    const replaced = () => !!config && !!current() && current() !== config._sentToken;
+    if (refused && replaced() && !config._resentWithNewToken) {
+      config._resentWithNewToken = true;
+      return api(config);
+    }
 
     // The token ran out (it's normally renewed before then — useTokenRefresh — but a laptop asleep misses that):
     // renew it and send the request again, once, so the person never notices. Only if renewing is refused has the
@@ -77,6 +90,11 @@ api.interceptors.response.use(
       try {
         renewed = await _refresh();
       } catch (refreshError) {
+        // Logged in again while the old session's renewal was failing: try once more with the new token.
+        if (replaced() && !config._resentWithNewToken) {
+          config._resentWithNewToken = true;
+          return api(config);
+        }
         // Refused by the backend: the session is over. No answer at all (offline): leave it for next time.
         if (refreshError?.response) {
           window.dispatchEvent(new CustomEvent('auth:expired', { detail: { url: config.url, isSessionCheck: true } }));
@@ -86,7 +104,7 @@ api.interceptors.response.use(
       if (renewed) return api(config);
     }
 
-    if (status === 401 || (status === 403 && isSessionCheck)) {
+    if (refused && !replaced()) {
       // Signal to the app that auth may have expired — which request it was, so useSessionExpiry can tell a real
       // expiry (the session check itself refused) from one endpoint wrongly answering 401 for a valid session.
       window.dispatchEvent(new CustomEvent('auth:expired', { detail: { url: error.config?.url, isSessionCheck } }));
